@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Onboard FPGA-accelerated predictive control for tiny drones."><title>AccelMPC · FPGA-accelerated control for tiny drones</title><link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AccelMPC · FPGA-accelerated control for tiny drones">
+<meta property="og:description" content="See a 35 g Crazyflie track trajectories and avoid moving obstacles with onboard predictive control at 1 kHz.">
+<meta property="og:url" content="https://a2r-lab.org/AccelMPC/">
+<meta property="og:image" content="https://a2r-lab.org/AccelMPC/assets/share.jpg">
+<meta property="og:image:alt" content="Crazyflie with the AccelMPC FPGA expansion deck">
+<meta name="twitter:card" content="summary_large_image">
+<script defer src="page.js"></script>
+</head>
+<body><header><nav aria-label="Project navigation"><a class="brand" href="#top">AccelMPC</a><button id="menu" aria-expanded="false" aria-controls="sections" hidden>Sections ▾</button>
+<div id="sections"><a href="#method">Co-design</a><a href="#benchmark">Benchmark</a><a href="#hardware">Hardware</a><a href="#experiments">Experiments</a><a href="#citation">Citation</a></div></nav></header>
+<main id="top"><section class="intro"><h1>Accel<span>MPC</span></h1><h2>High-Rate, Low-Power FPGA-Accelerated Model Predictive Control for Tiny Drones</h2><p>Andrea Grillo<sup>1,2</sup> &nbsp; Brian Plancher<sup>1</sup></p><small>¹ Dartmouth College &nbsp; ² École Polytechnique Fédérale de Lausanne</small><div class="buttons"><a href="https://arxiv.org/abs/2609.09380">Read the paper ↗</a><a href="https://github.com/A2R-Lab/AccelMPC">Source code ↗</a></div><p class="summary">AccelMPC brings model predictive control onboard a 35 g Crazyflie. A custom FPGA deck reuses precomputed solver data to update the flight command every millisecond. In flight, the drone tracks a figure eight and adjusts its path when obstacles move into its way.</p></section>
+<figure id="hero-flight"><video class="flight flight-hero" muted autoplay loop playsinline controls aria-label="Dynamic obstacle avoidance flight" src="assets/avoidance.mp4"></video><figcaption>Dynamic obstacle avoidance with constrained MPC running onboard the Crazyflie. <a href="#avoidance">See how the bounds update</a>.</figcaption></figure>
+<div class="metrics"><p><b>1 kHz</b>Onboard constrained MPC control rate</p><p><b>6 g</b>Mass of the FPGA expansion deck</p><p><b>&lt;1 W</b>Compute power during onboard control</p></div>
+<section id="method">
+<h2 class="section-title">Hardware–Algorithm Co-design</h2>
+<p>AccelMPC arranges the MPC problem so that every ADMM iteration solves a linear system with the same banded matrix. It computes the matrix’s Cholesky factor once, offline, and stores the factor on the FPGA.</p>
+<ol class="pipeline" aria-label="Solver data flow">
+<li><small>Offline</small><strong>Factor the banded matrix</strong><code>A = LLᵀ</code></li>
+<li><small>FPGA · forward pass</small><strong>Read the cached factor</strong><code>Ly = b</code></li>
+<li><small>FPGA · backward pass</small><strong>Recover the solution</strong><code>Lᵀx = y</code></li>
+</ol>
+<p>The FPGA reuses that factor in two triangular solves, one forward pass and one backward pass. Because the factor is banded, each step needs only a small window of nearby values. A fixed-point hardware pipeline keeps those values on chip and streams through each pass.</p>
+</section>
+<section id="benchmark">
+<h2>Solver benchmark</h2>
+<h3>How far ahead can the controller plan in one millisecond?</h3>
+<p>With ten ADMM iterations per solve, AccelMPC’s staged design reaches a prediction horizon of 64 steps within the 1 kHz control budget. On the same Artix-7 FPGA, the design by <a href="https://doi.org/10.1109/ICFPT67023.2025.00047">Wu et al.</a> reaches 46 steps and AccelMPC’s full-sparse design reaches 17.</p>
+<figure>
+<a href="assets/horizon-sweep.png"><img class="benchmark-plot" loading="lazy" src="assets/horizon-sweep.png" alt="Solve latency rises with prediction horizon. The staged design crosses the 0.9 ms solve budget at the longest horizon of the three FPGA designs."></a>
+<figcaption>Figure 4 from the paper. The dashed line marks the 0.9 ms available for the solve after reserving 0.1 ms for communication. Larger markers indicate greater energy per solve. Stars identify post-route estimates.</figcaption>
+</figure>
+</section>
+<section id="hardware"><h2>Hardware</h2><div class="pair"><img loading="lazy" src="assets/deck.webp" alt="Fabricated Artix-7 FPGA expansion board"><div><h3>A flight-ready FPGA deck</h3><p>The 4 × 3 cm four-layer board carries an AMD Artix-7 100T and plugs into the Crazyflie expansion interface.</p><a href="https://github.com/A2R-Lab/Crazyflie_FPGA_Deck">Explore the board design ↗</a></div></div></section>
+<section id="experiments"><h2>Experiments</h2><h3>Figure-eight tracking</h3><figure><video class="flight flight-wide" muted autoplay loop playsinline controls aria-label="Figure-eight flight" src="assets/figure-eight.mp4"></video><img class="tracking-plot" loading="lazy" src="assets/tracking.png" alt="Measured trajectories for AccelMPC and TinyMPC against the figure-eight reference"><figcaption>AccelMPC and <a href="https://tinympc.org/">TinyMPC</a> achieve comparable tracking on the unconstrained figure-eight reference. The flight recording shows the physical trajectory.</figcaption></figure>
+<article id="star"><h3>Tracking a star beyond the flight boundary</h3>
+<p>The tips of the commanded star extend outside the allowed square. The controller turns near the boundary, with a measured position-bound violation of 0.51 cm RMS and a maximum of 3.13 cm.</p><div class="pair"><video class="flight flight-square" muted autoplay loop playsinline controls aria-label="Constrained star flight" src="assets/star.mp4"></video><img loading="lazy" src="assets/star-plot.svg" alt="The reference crosses the shaded square while the measured flight path turns near its edges."></div></article>
+<article id="avoidance"><h3>Moving obstacles change the bounds in flight</h3>
+<p>Two operators move boxes across the figure-eight path. Motion capture reports each box’s position at 120 Hz. The controller updates its bounds using the latest measurements, steers around the boxes, and resumes tracking once the path clears. Across the recording, 96.55% of samples were inside the last transmitted bounds.</p><a href="#hero-flight">Watch the obstacle-avoidance flight ↑</a></article></section>
+<section id="demo"><h2>Full demonstration</h2><figure><video controls playsinline preload="none" poster="assets/drone.webp" aria-label="AccelMPC supplementary demonstration"><source src="assets/demo.mp4" type="video/mp4"><track kind="captions" src="assets/demo.vtt" srclang="en" label="English"></video><figcaption>The Crazyflie platform and its FPGA expansion deck. Play the narrated hardware and flight demonstration.</figcaption></figure></section>
+<section id="citation"><h2>Citation</h2><button id="copy" hidden>Copy BibTeX</button> <span id="feedback" role="status"></span><pre id="bibtex">@article{grillo2026accelmpc,
+  title = {{AccelMPC}: High-Rate, Low-Power FPGA-Accelerated
+           Model Predictive Control for Tiny Drones},
+  author = {Grillo, Andrea and Plancher, Brian},
+  journal = {arXiv preprint arXiv:2609.09380},
+  year = {2026}
+}</pre><a href="https://github.com/A2R-Lab/AccelMPC">AccelMPC on GitHub ↗</a></section></main></body></html>
