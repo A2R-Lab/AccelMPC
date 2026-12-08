@@ -4,7 +4,7 @@
 
 This is the central repository for ["AccelMPC: High-Rate, Low-Power FPGA-Accelerated Model Predictive Control for Tiny Drones"](https://arxiv.org/abs/2609.09380) (Andrea Grillo and Brian Plancher, 2026). It collects the three open-source components of the system (the code, firmware, and hardware design files) as pinned submodules and documents how they fit together.
 
-AccelMPC pairs a co-designed FPGA-accelerated ADMM solver for linear MPC with a custom 6 g expansion deck so that a 35 g Crazyflie can run constrained MPC fully onboard at 1 kHz. Hardware experiments show up to 15.6x faster solve times and a 195.4x improvement in energy-delay product over state-of-the-art microcontroller-based solvers, while scaling to problems with over 20,000 optimization variables.
+AccelMPC pairs a co-designed FPGA-accelerated ADMM solver for linear MPC with a custom 6 g expansion deck so that a 35 g Crazyflie can run constrained MPC fully onboard at 1 kHz. Hardware experiments show up to 36.7x faster solve times and a 1181x improvement in energy-delay product over state-of-the-art microcontroller-based solvers, while scaling to problems with over 28,000 optimization variables.
 
 ## Components
 
